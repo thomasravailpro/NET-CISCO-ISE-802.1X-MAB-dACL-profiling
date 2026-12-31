@@ -1,0 +1,1264 @@
+lab:
+  title: '[NET][CISCO] TACACS+/802.1X/MAB/VLAN/dACL/profiling'
+  version: 0.3.0
+  notes: 'Replace every <PLACEHOLDER> in SW1 and R1 before starting. ISE policies are not in this file: see GUIDE.md.'
+  description: 'Network access control with Cisco ISE 3.3: TACACS+ for administrators, 802.1X and MAB for endpoints, dynamic VLANs, downloadable ACLs and profiling. Final configuration of SW1 and R1.'
+nodes:
+- id: n0
+  label: ext-conn-0
+  node_definition: external_connector
+  x: -400
+  y: -400
+  configuration:
+  - name: default
+    content: System Bridge
+  interfaces:
+  - id: i0
+    label: port
+    type: physical
+    slot: 0
+- id: n1
+  label: SW1
+  node_definition: cat9000v-uadp
+  x: 0
+  y: 0
+  configuration:
+  - name: iosxe_config.txt
+    content: |
+      hostname SW1
+      !
+      no ip domain lookup
+      ip domain name lab.local
+      !
+      username backupadmin privilege 15 secret <LOCAL_ADMIN_PASSWORD>
+      !
+      vtp mode transparent
+      ip routing
+      !
+      vlan 10
+       name INFRA
+      vlan 20
+       name EMPLOYEES
+      vlan 30
+       name CONTRACTORS
+      vlan 40
+       name PRINTERS
+      vlan 50
+       name DEFAULT
+      !
+      device-tracking policy IPDT-POLICY
+       tracking enable
+      !
+      interface Vlan10
+       description INFRA
+       ip address 10.10.10.1 255.255.255.0
+       no shutdown
+      !
+      interface Vlan20
+       description EMPLOYEES
+       ip address 10.10.20.1 255.255.255.0
+       ip helper-address 10.10.10.254
+       ip helper-address 10.10.10.10
+       no shutdown
+      !
+      interface Vlan30
+       description CONTRACTORS
+       ip address 10.10.30.1 255.255.255.0
+       ip helper-address 10.10.10.254
+       ip helper-address 10.10.10.10
+       no shutdown
+      !
+      interface Vlan40
+       description PRINTERS
+       ip address 10.10.40.1 255.255.255.0
+       ip helper-address 10.10.10.254
+       ip helper-address 10.10.10.10
+       no shutdown
+      !
+      interface Vlan50
+       description DEFAULT
+       ip address 10.10.50.1 255.255.255.0
+       ip helper-address 10.10.10.254
+       ip helper-address 10.10.10.10
+       no shutdown
+      !
+      ip route 10.10.100.1 255.255.255.255 10.10.10.254
+      !
+      aaa new-model
+      !
+      tacacs server ISE01
+       address ipv4 10.10.10.10
+       key <TACACS_KEY>
+      !
+      aaa group server tacacs+ ISE-TACACS
+       server name ISE01
+       ip tacacs source-interface Vlan10
+      !
+      aaa authentication login default group ISE-TACACS local
+      aaa authentication login CONSOLE none
+      aaa authorization config-commands
+      aaa authorization exec default group ISE-TACACS local if-authenticated
+      aaa authorization commands 1 default group ISE-TACACS if-authenticated
+      aaa authorization commands 15 default group ISE-TACACS if-authenticated
+      aaa accounting exec default start-stop group ISE-TACACS
+      aaa accounting commands 1 default start-stop group ISE-TACACS
+      aaa accounting commands 15 default start-stop group ISE-TACACS
+      !
+      radius server ISE01-RADIUS
+       address ipv4 10.10.10.10 auth-port 1812 acct-port 1813
+       key <RADIUS_KEY>
+      !
+      aaa group server radius ISE-RADIUS
+       server name ISE01-RADIUS
+       ip radius source-interface Vlan10
+      !
+      aaa authentication dot1x default group ISE-RADIUS
+      aaa authorization network default group ISE-RADIUS
+      aaa accounting dot1x default start-stop group ISE-RADIUS
+      !
+      aaa server radius dynamic-author
+       client 10.10.10.10 server-key <RADIUS_KEY>
+       port 1700
+      !
+      dot1x system-auth-control
+      !
+      interface GigabitEthernet1/0/1
+       description to ISE Gi1
+       switchport mode access
+       switchport access vlan 10
+       spanning-tree portfast
+      !
+      interface GigabitEthernet1/0/2
+       description to R1
+       switchport mode access
+       switchport access vlan 10
+       spanning-tree portfast
+      !
+      interface GigabitEthernet1/0/3
+       description to PC1
+       switchport mode access
+       switchport access vlan 50
+       device-tracking attach-policy IPDT-POLICY
+       authentication order dot1x mab
+       authentication priority dot1x mab
+       authentication port-control auto
+       authentication violation restrict
+       mab
+       dot1x pae authenticator
+       dot1x timeout tx-period 5
+       spanning-tree portfast
+      !
+      interface GigabitEthernet1/0/4
+       description to PRN1
+       switchport mode access
+       switchport access vlan 50
+       device-tracking attach-policy IPDT-POLICY
+       authentication order dot1x mab
+       authentication priority dot1x mab
+       authentication port-control auto
+       authentication violation restrict
+       mab
+       dot1x pae authenticator
+       dot1x timeout tx-period 5
+       spanning-tree portfast
+      !
+      line con 0
+       exec-timeout 0 0
+       logging synchronous
+       login authentication CONSOLE
+      line vty 0 4
+       exec-timeout 0 0
+       transport input ssh
+      !
+      end
+  interfaces:
+  - id: i0
+    label: Loopback0
+    type: loopback
+  - id: i1
+    label: GigabitEthernet0/0
+    type: physical
+    slot: 0
+  - id: i2
+    label: GigabitEthernet1/0/1
+    type: physical
+    slot: 1
+  - id: i3
+    label: GigabitEthernet1/0/2
+    type: physical
+    slot: 2
+  - id: i4
+    label: GigabitEthernet1/0/3
+    type: physical
+    slot: 3
+  - id: i5
+    label: GigabitEthernet1/0/4
+    type: physical
+    slot: 4
+  - id: i6
+    label: GigabitEthernet1/0/5
+    type: physical
+    slot: 5
+  - id: i7
+    label: GigabitEthernet1/0/6
+    type: physical
+    slot: 6
+  - id: i8
+    label: GigabitEthernet1/0/7
+    type: physical
+    slot: 7
+  - id: i9
+    label: GigabitEthernet1/0/8
+    type: physical
+    slot: 8
+  - id: i10
+    label: GigabitEthernet1/0/9
+    type: physical
+    slot: 9
+  - id: i11
+    label: GigabitEthernet1/0/10
+    type: physical
+    slot: 10
+  - id: i12
+    label: GigabitEthernet1/0/11
+    type: physical
+    slot: 11
+  - id: i13
+    label: GigabitEthernet1/0/12
+    type: physical
+    slot: 12
+  - id: i14
+    label: GigabitEthernet1/0/13
+    type: physical
+    slot: 13
+  - id: i15
+    label: GigabitEthernet1/0/14
+    type: physical
+    slot: 14
+  - id: i16
+    label: GigabitEthernet1/0/15
+    type: physical
+    slot: 15
+  - id: i17
+    label: GigabitEthernet1/0/16
+    type: physical
+    slot: 16
+  - id: i18
+    label: GigabitEthernet1/0/17
+    type: physical
+    slot: 17
+  - id: i19
+    label: GigabitEthernet1/0/18
+    type: physical
+    slot: 18
+  - id: i20
+    label: GigabitEthernet1/0/19
+    type: physical
+    slot: 19
+  - id: i21
+    label: GigabitEthernet1/0/20
+    type: physical
+    slot: 20
+  - id: i22
+    label: GigabitEthernet1/0/21
+    type: physical
+    slot: 21
+  - id: i23
+    label: GigabitEthernet1/0/22
+    type: physical
+    slot: 22
+  - id: i24
+    label: GigabitEthernet1/0/23
+    type: physical
+    slot: 23
+  - id: i25
+    label: GigabitEthernet1/0/24
+    type: physical
+    slot: 24
+- id: n2
+  label: R1
+  node_definition: iol-xe
+  x: 261
+  y: 3
+  configuration:
+  - name: ios_config.txt
+    content: |
+      hostname R1
+      !
+      ip domain name lab.local
+      !
+      username backupadmin privilege 15 secret <LOCAL_ADMIN_PASSWORD>
+      !
+      interface Loopback0
+       description Simulated internal server (HTTP and SSH)
+       ip address 10.10.100.1 255.255.255.255
+      !
+      interface Ethernet0/0
+       description to SW1 Gi1/0/2
+       ip address 10.10.10.254 255.255.255.0
+       no shutdown
+      !
+      ip route 0.0.0.0 0.0.0.0 10.10.10.1
+      !
+      ip dhcp excluded-address 10.10.20.1 10.10.20.10
+      ip dhcp excluded-address 10.10.30.1 10.10.30.10
+      ip dhcp excluded-address 10.10.40.1 10.10.40.10
+      ip dhcp excluded-address 10.10.50.1 10.10.50.10
+      !
+      ip dhcp pool EMPLOYEES
+       network 10.10.20.0 255.255.255.0
+       default-router 10.10.20.1
+       dns-server 10.10.10.254
+       domain-name lab.local
+      !
+      ip dhcp pool CONTRACTORS
+       network 10.10.30.0 255.255.255.0
+       default-router 10.10.30.1
+       dns-server 10.10.10.254
+       domain-name lab.local
+      !
+      ip dhcp pool PRINTERS
+       network 10.10.40.0 255.255.255.0
+       default-router 10.10.40.1
+       dns-server 10.10.10.254
+       domain-name lab.local
+      !
+      ip dhcp pool DEFAULT
+       network 10.10.50.0 255.255.255.0
+       default-router 10.10.50.1
+       dns-server 10.10.10.254
+       domain-name lab.local
+      !
+      ip dns server
+      ip host intranet.lab.local 10.10.100.1
+      !
+      ip http server
+      ip http authentication local
+      !
+      aaa new-model
+      !
+      tacacs server ISE01
+       address ipv4 10.10.10.10
+       key <TACACS_KEY>
+      !
+      aaa group server tacacs+ ISE-TACACS
+       server name ISE01
+       ip tacacs source-interface Ethernet0/0
+      !
+      aaa authentication login default group ISE-TACACS local
+      aaa authentication login CONSOLE none
+      aaa authorization config-commands
+      aaa authorization exec default group ISE-TACACS local if-authenticated
+      aaa authorization commands 1 default group ISE-TACACS if-authenticated
+      aaa authorization commands 15 default group ISE-TACACS if-authenticated
+      aaa accounting exec default start-stop group ISE-TACACS
+      aaa accounting commands 1 default start-stop group ISE-TACACS
+      aaa accounting commands 15 default start-stop group ISE-TACACS
+      !
+      line con 0
+       exec-timeout 0 0
+       logging synchronous
+       login authentication CONSOLE
+      line vty 0 4
+       exec-timeout 0 0
+       transport input ssh
+      !
+      end
+  interfaces:
+  - id: i0
+    label: Loopback0
+    type: loopback
+  - id: i1
+    label: Ethernet0/0
+    type: physical
+    slot: 0
+  - id: i2
+    label: Ethernet0/1
+    type: physical
+    slot: 1
+  - id: i3
+    label: Ethernet0/2
+    type: physical
+    slot: 2
+  - id: i4
+    label: Ethernet0/3
+    type: physical
+    slot: 3
+- id: n3
+  label: PC1
+  node_definition: ubuntu
+  x: -350
+  y: 300
+  configuration:
+  - name: user-data
+    content: |
+      #cloud-config
+      hostname: PC1
+      manage_etc_hosts: True
+      system_info:
+        default_user:
+          name: cisco
+      password: cisco
+      chpasswd: { expire: False }
+      ssh_pwauth: True
+  - name: network-config
+    content: |
+      #network-config
+      network:
+        version: 2
+        ethernets:
+          ens2:
+            dhcp4: true
+            optional: true
+  interfaces:
+  - id: i0
+    label: ens2
+    type: physical
+    slot: 0
+  - id: i1
+    label: ens3
+    type: physical
+    slot: 1
+- id: n4
+  label: PRN1
+  node_definition: alpine
+  x: 0
+  y: 300
+  configuration:
+  - name: node.cfg
+    content: |
+      # this is a shell script which will be sourced at boot
+      hostname PRN1
+      USERNAME=cisco
+      PASSWORD=cisco
+      ip link set dev eth0 up
+      udhcpc -i eth0 -b -x hostname:PRN-LAB -V LabPrinter
+  interfaces:
+  - id: i0
+    label: eth0
+    type: physical
+    slot: 0
+- id: n5
+  label: ISE
+  node_definition: ise_custom
+  x: -1
+  y: -398
+  configuration: []
+  interfaces:
+  - id: i0
+    label: lo
+    type: loopback
+  - id: i1
+    label: eth0
+    type: physical
+    slot: 0
+  - id: i2
+    label: eth1
+    type: physical
+    slot: 1
+links:
+- id: l0
+  n1: n2
+  i1: i1
+  n2: n1
+  i2: i3
+- id: l1
+  n1: n3
+  i1: i0
+  n2: n1
+  i2: i4
+- id: l2
+  n1: n4
+  i1: i0
+  n2: n1
+  i2: i5
+- id: l3
+  n1: n5
+  i1: i1
+  n2: n0
+  i2: i0
+- id: l4
+  n1: n5
+  i1: i2
+  n2: n1
+  i2: i2
+annotations:
+- type: rectangle
+  x1: -540
+  y1: -500
+  x2: 280
+  y2: 200
+  color: '#E9FEFF'
+  border_color: '#D2D2D2'
+  border_style: solid
+  border_radius: 0
+  thickness: 1
+  rotation: 0
+  z_index: 0
+- type: rectangle
+  x1: -140
+  y1: -500
+  x2: 481
+  y2: 590
+  color: '#FFE9E9'
+  border_color: '#D2D2D2'
+  border_style: solid
+  border_radius: 0
+  thickness: 1
+  rotation: 0
+  z_index: 0
+- type: rectangle
+  x1: 369
+  y1: -523
+  x2: 440
+  y2: 316
+  color: '#FFF6DC'
+  border_color: '#D2D2D2'
+  border_style: solid
+  border_radius: 0
+  thickness: 1
+  rotation: 0
+  z_index: 0
+- type: rectangle
+  x1: 369
+  y1: -178
+  x2: 440
+  y2: 310
+  color: '#F8E9FF'
+  border_color: '#D2D2D2'
+  border_style: solid
+  border_radius: 0
+  thickness: 1
+  rotation: 0
+  z_index: 0
+- type: rectangle
+  x1: -555
+  y1: 120
+  x2: 716
+  y2: 326
+  color: '#FEFFE9'
+  border_color: '#D2D2D2'
+  border_style: solid
+  border_radius: 0
+  thickness: 1
+  rotation: 0
+  z_index: 0
+- type: text
+  x1: -530
+  y1: -490
+  text_content: |-
+    LAN  192.168.1.0/24
+    ISE GUI access
+  text_font: monospace
+  text_size: 14
+  text_unit: pt
+  text_bold: false
+  text_italic: false
+  color: '#000000'
+  border_color: '#00000000'
+  border_style: solid
+  thickness: 1
+  rotation: 0
+  z_index: 2
+- type: text
+  x1: -130
+  y1: -490
+  text_content: INFRA  VLAN 10  10.10.10.0/24
+  text_font: monospace
+  text_size: 14
+  text_unit: pt
+  text_bold: false
+  text_italic: false
+  color: '#000000'
+  border_color: '#00000000'
+  border_style: solid
+  thickness: 1
+  rotation: 0
+  z_index: 2
+- type: text
+  x1: -530
+  y1: 200
+  text_content: ENDPOINTS  VLAN 50 by default
+  text_font: monospace
+  text_size: 14
+  text_unit: pt
+  text_bold: false
+  text_italic: false
+  color: '#000000'
+  border_color: '#00000000'
+  border_style: solid
+  thickness: 1
+  rotation: 0
+  z_index: 2
+- type: text
+  x1: 379
+  y1: -513
+  text_content: |-
+    VLANs (gateway SW1, .1)
+
+    10 INFRA        10.10.10.0/24
+    20 EMPLOYEES    10.10.20.0/24
+    30 CONTRACTORS  10.10.30.0/24
+    40 PRINTERS     10.10.40.0/24
+    50 DEFAULT      10.10.50.0/24
+  text_font: monospace
+  text_size: 14
+  text_unit: pt
+  text_bold: false
+  text_italic: false
+  color: '#000000'
+  border_color: '#00000000'
+  border_style: solid
+  thickness: 1
+  rotation: 0
+  z_index: 2
+- type: text
+  x1: 379
+  y1: -168
+  text_content: |-
+    CONTENTS
+
+    1 TACACS+
+    2 802.1X
+    3 MAB
+    4 Dynamic VLAN and dACL
+    5 Profiling
+  text_font: monospace
+  text_size: 14
+  text_unit: pt
+  text_bold: false
+  text_italic: false
+  color: '#000000'
+  border_color: '#00000000'
+  border_style: solid
+  thickness: 1
+  rotation: 0
+  z_index: 2
+- type: text
+  x1: 50
+  y1: -425
+  text_content: |-
+    Gi0:192.168.1.55/24
+    Gi1:10.10.10.10/24
+  text_font: monospace
+  text_size: 11
+  text_unit: pt
+  text_bold: false
+  text_italic: false
+  color: '#FE9494'
+  border_color: '#00000000'
+  border_style: solid
+  thickness: 1
+  rotation: 0
+  z_index: 2
+- type: text
+  x1: 161
+  y1: -107
+  text_content: |-
+    E0/0:10.10.10.254/24
+    Lo0:10.10.100.1/32
+    DHCP, DNS, HTTP, SSH
+  text_font: monospace
+  text_size: 11
+  text_unit: pt
+  text_bold: false
+  text_italic: false
+  color: '#FE9494'
+  border_color: '#00000000'
+  border_style: solid
+  thickness: 1
+  rotation: 0
+  z_index: 2
+- type: text
+  x1: 10
+  y1: -85
+  text_content: Gi1/0/1
+  text_font: monospace
+  text_size: 10
+  text_unit: pt
+  text_bold: false
+  text_italic: false
+  color: '#808080FF'
+  border_color: '#00000000'
+  border_style: solid
+  thickness: 1
+  rotation: 0
+  z_index: 2
+- type: text
+  x1: 70
+  y1: 10
+  text_content: Gi1/0/2
+  text_font: monospace
+  text_size: 10
+  text_unit: pt
+  text_bold: false
+  text_italic: false
+  color: '#808080FF'
+  border_color: '#00000000'
+  border_style: solid
+  thickness: 1
+  rotation: 0
+  z_index: 2
+- type: text
+  x1: -250
+  y1: 130
+  text_content: Gi1/0/3
+  text_font: monospace
+  text_size: 10
+  text_unit: pt
+  text_bold: false
+  text_italic: false
+  color: '#808080FF'
+  border_color: '#00000000'
+  border_style: solid
+  thickness: 1
+  rotation: 0
+  z_index: 2
+- type: text
+  x1: 10
+  y1: 130
+  text_content: Gi1/0/4
+  text_font: monospace
+  text_size: 10
+  text_unit: pt
+  text_bold: false
+  text_italic: false
+  color: '#808080FF'
+  border_color: '#00000000'
+  border_style: solid
+  thickness: 1
+  rotation: 0
+  z_index: 2
+- type: text
+  x1: -400
+  y1: 370
+  text_content: |-
+    802.1X
+    alice / bob
+  text_font: monospace
+  text_size: 11
+  text_unit: pt
+  text_bold: false
+  text_italic: false
+  color: '#FE9494'
+  border_color: '#00000000'
+  border_style: solid
+  thickness: 1
+  rotation: 0
+  z_index: 2
+- type: text
+  x1: -50
+  y1: 370
+  text_content: |-
+    MAB, profiling
+    simulated printer
+  text_font: monospace
+  text_size: 11
+  text_unit: pt
+  text_bold: false
+  text_italic: false
+  color: '#FE9494'
+  border_color: '#00000000'
+  border_style: solid
+  thickness: 1
+  rotation: 0
+  z_index: 2
+- type: rectangle
+  x1: -555
+  y1: 480
+  x2: 1650
+  y2: 385
+  color: '#EBEFFF'
+  border_color: '#B3B3B3'
+  border_style: solid
+  border_radius: 0
+  thickness: 1
+  rotation: 0
+  z_index: 0
+- type: text
+  x1: -545
+  y1: 490
+  text_content: '1. TACACS+: ISE checks each administrator account and each command typed on SW1 and R1'
+  text_font: monospace
+  text_size: 12
+  text_unit: pt
+  text_bold: true
+  text_italic: false
+  color: '#000000'
+  border_color: '#00000000'
+  border_style: solid
+  thickness: 1
+  rotation: 0
+  z_index: 2
+- type: text
+  x1: -545
+  y1: 522
+  text_content: |-
+    aaa authentication login default
+        group ISE-TACACS local
+    aaa authorization exec, commands 1 and 15
+    aaa accounting exec, commands 1 and 15
+
+    - Problem: local accounts on every device,
+      no fine-grained rights, no record.
+    - Effect: ISE decides on every command and
+      keeps the history (TCP 49).
+    - local is used only if ISE is down.
+    - Console set to none: lab only.
+  text_font: monospace
+  text_size: 12
+  text_unit: pt
+  text_bold: false
+  text_italic: false
+  color: '#2B2B2B'
+  border_color: '#00000000'
+  border_style: solid
+  thickness: 1
+  rotation: 0
+  z_index: 2
+- type: text
+  x1: -45
+  y1: 522
+  text_content: |-
+    BEFORE: each device has its own accounts
+
+    - One shared account with every right
+    - No record of who typed what
+    - A password change is done device by device
+  text_font: monospace
+  text_size: 12
+  text_unit: pt
+  text_bold: false
+  text_italic: false
+  color: '#C62828'
+  border_color: '#00000000'
+  border_style: solid
+  thickness: 1
+  rotation: 0
+  z_index: 2
+- type: text
+  x1: 535
+  y1: 522
+  text_content: |-
+    AFTER: rights follow the ISE group
+
+    Account    Profile   Command set
+    netadmin   SHELL_15  CMD_ADMIN: everything
+    netops     SHELL_15  CMD_OPS: show, ping,
+                         traceroute, exit
+
+    Both get level 15: the command set makes
+    the difference.
+
+    Check: show tacacs
+  text_font: monospace
+  text_size: 12
+  text_unit: pt
+  text_bold: false
+  text_italic: false
+  color: '#2E7D32'
+  border_color: '#00000000'
+  border_style: solid
+  thickness: 1
+  rotation: 0
+  z_index: 2
+- type: rectangle
+  x1: -555
+  y1: 880
+  x2: 1650
+  y2: 385
+  color: '#EBEFFF'
+  border_color: '#B3B3B3'
+  border_style: solid
+  border_radius: 0
+  thickness: 1
+  rotation: 0
+  z_index: 0
+- type: text
+  x1: -545
+  y1: 890
+  text_content: '2. 802.1X: the port stays closed until the user is authenticated'
+  text_font: monospace
+  text_size: 12
+  text_unit: pt
+  text_bold: true
+  text_italic: false
+  color: '#000000'
+  border_color: '#00000000'
+  border_style: solid
+  thickness: 1
+  rotation: 0
+  z_index: 2
+- type: text
+  x1: -545
+  y1: 922
+  text_content: |-
+    dot1x system-auth-control
+    aaa authentication dot1x default
+        group ISE-RADIUS
+    Gi1/0/3: authentication port-control auto
+             dot1x pae authenticator
+
+    - Problem: plugging in a cable is enough to
+      enter the network.
+    - Effect: PC1 speaks EAPOL to SW1, and SW1
+      speaks RADIUS to ISE (UDP 1812, 1813).
+    - PEAP: PC1 checks the ISE certificate, then
+      sends the password inside a tunnel.
+  text_font: monospace
+  text_size: 12
+  text_unit: pt
+  text_bold: false
+  text_italic: false
+  color: '#2B2B2B'
+  border_color: '#00000000'
+  border_style: solid
+  thickness: 1
+  rotation: 0
+  z_index: 2
+- type: text
+  x1: -45
+  y1: 922
+  text_content: |-
+    BEFORE: the port is open to everyone
+
+    interface GigabitEthernet1/0/3
+     switchport mode access
+     switchport access vlan 50
+
+    - Any device enters VLAN 50
+    - SW1 knows MAC addresses, never users
+  text_font: monospace
+  text_size: 12
+  text_unit: pt
+  text_bold: false
+  text_italic: false
+  color: '#C62828'
+  border_color: '#00000000'
+  border_style: solid
+  thickness: 1
+  rotation: 0
+  z_index: 2
+- type: text
+  x1: 535
+  y1: 922
+  text_content: |-
+    AFTER: SW1 knows who is on the port
+
+    show authentication sessions
+        interface Gi1/0/3 details
+
+    User-Name: bob
+    Status:    Authorized
+    Method:    dot1x, Authc Success
+
+    A wrong password is refused, without a
+    second try in MAB.
+  text_font: monospace
+  text_size: 12
+  text_unit: pt
+  text_bold: false
+  text_italic: false
+  color: '#2E7D32'
+  border_color: '#00000000'
+  border_style: solid
+  thickness: 1
+  rotation: 0
+  z_index: 2
+- type: rectangle
+  x1: -555
+  y1: 1280
+  x2: 1650
+  y2: 385
+  color: '#EBEFFF'
+  border_color: '#B3B3B3'
+  border_style: solid
+  border_radius: 0
+  thickness: 1
+  rotation: 0
+  z_index: 0
+- type: text
+  x1: -545
+  y1: 1290
+  text_content: '3. MAB: the MAC address is the identity of devices without 802.1X'
+  text_font: monospace
+  text_size: 12
+  text_unit: pt
+  text_bold: true
+  text_italic: false
+  color: '#000000'
+  border_color: '#00000000'
+  border_style: solid
+  thickness: 1
+  rotation: 0
+  z_index: 2
+- type: text
+  x1: -545
+  y1: 1322
+  text_content: |-
+    authentication order dot1x mab
+    authentication priority dot1x mab
+    mab
+    dot1x timeout tx-period 5
+
+    - Problem: a printer has no supplicant, so
+      802.1X alone would block it.
+    - Effect: with no EAPOL answer, SW1 sends
+      the MAC address to ISE as the identity.
+    - 3 tries of 5 s: MAB starts after 15 s.
+    - A MAC address can be copied, hence the
+      dACL of panel 4.
+  text_font: monospace
+  text_size: 12
+  text_unit: pt
+  text_bold: false
+  text_italic: false
+  color: '#2B2B2B'
+  border_color: '#00000000'
+  border_style: solid
+  thickness: 1
+  rotation: 0
+  z_index: 2
+- type: text
+  x1: -45
+  y1: 1322
+  text_content: |-
+    BEFORE: 802.1X alone blocks PRN1
+
+    %DOT1X-5-FAIL: Authentication failed for
+    client (5254.00f6.06d8) with reason
+    (No Response from Client) on Gi1/0/4
+  text_font: monospace
+  text_size: 12
+  text_unit: pt
+  text_bold: false
+  text_italic: false
+  color: '#C62828'
+  border_color: '#00000000'
+  border_style: solid
+  thickness: 1
+  rotation: 0
+  z_index: 2
+- type: text
+  x1: 535
+  y1: 1322
+  text_content: |-
+    AFTER: PRN1 is accepted by MAB
+
+    show authentication sessions
+        interface Gi1/0/4 details
+
+    User-Name: 52-54-00-F6-06-D8
+    Status:    Authorized
+    Method:    dot1x  Stopped
+               mab    Authc Success
+  text_font: monospace
+  text_size: 12
+  text_unit: pt
+  text_bold: false
+  text_italic: false
+  color: '#2E7D32'
+  border_color: '#00000000'
+  border_style: solid
+  thickness: 1
+  rotation: 0
+  z_index: 2
+- type: rectangle
+  x1: -555
+  y1: 1680
+  x2: 1650
+  y2: 385
+  color: '#EBEFFF'
+  border_color: '#B3B3B3'
+  border_style: solid
+  border_radius: 0
+  thickness: 1
+  rotation: 0
+  z_index: 0
+- type: text
+  x1: -545
+  y1: 1690
+  text_content: '4. DYNAMIC VLAN AND DACL: rights follow the identity, not the port'
+  text_font: monospace
+  text_size: 12
+  text_unit: pt
+  text_bold: true
+  text_italic: false
+  color: '#000000'
+  border_color: '#00000000'
+  border_style: solid
+  thickness: 1
+  rotation: 0
+  z_index: 2
+- type: text
+  x1: -545
+  y1: 1722
+  text_content: |-
+    aaa authorization network default
+        group ISE-RADIUS
+    device-tracking attach-policy IPDT-POLICY
+    aaa server radius dynamic-author
+
+    - Problem: a fixed VLAN per port gives
+      everyone the same rights.
+    - Effect: ISE adds a VLAN and a dACL to its
+      answer. SW1 applies them to the session.
+    - device-tracking: SW1 learns the endpoint
+      IP address, needed to apply the dACL.
+    - dynamic-author: accepts CoA from ISE.
+  text_font: monospace
+  text_size: 12
+  text_unit: pt
+  text_bold: false
+  text_italic: false
+  color: '#2B2B2B'
+  border_color: '#00000000'
+  border_style: solid
+  thickness: 1
+  rotation: 0
+  z_index: 2
+- type: text
+  x1: -45
+  y1: 1722
+  text_content: |-
+    BEFORE: ISE only answers yes or no
+
+    Identity  VLAN  Rights
+    alice     50    full access
+    bob       50    full access
+    PRN1      50    full access
+  text_font: monospace
+  text_size: 12
+  text_unit: pt
+  text_bold: false
+  text_italic: false
+  color: '#C62828'
+  border_color: '#00000000'
+  border_style: solid
+  thickness: 1
+  rotation: 0
+  z_index: 2
+- type: text
+  x1: 535
+  y1: 1722
+  text_content: |-
+    AFTER: each identity has its VLAN and rights
+
+    Identity  VLAN  dACL
+    alice     20    none: full access
+    bob       30    DACL_CONTRACTORS: DHCP, DNS
+                    and HTTP to 10.10.100.1
+    PRN1      40    DACL_PRINTERS: DHCP, DNS
+                    and VLAN 20
+
+    Check: show ip access-lists
+  text_font: monospace
+  text_size: 12
+  text_unit: pt
+  text_bold: false
+  text_italic: false
+  color: '#2E7D32'
+  border_color: '#00000000'
+  border_style: solid
+  thickness: 1
+  rotation: 0
+  z_index: 2
+- type: rectangle
+  x1: -555
+  y1: 2080
+  x2: 1650
+  y2: 385
+  color: '#EBEFFF'
+  border_color: '#B3B3B3'
+  border_style: solid
+  border_radius: 0
+  thickness: 1
+  rotation: 0
+  z_index: 0
+- type: text
+  x1: -545
+  y1: 2090
+  text_content: '5. PROFILING: ISE recognizes the device from its behavior, without a MAC list'
+  text_font: monospace
+  text_size: 12
+  text_unit: pt
+  text_bold: true
+  text_italic: false
+  color: '#000000'
+  border_color: '#00000000'
+  border_style: solid
+  thickness: 1
+  rotation: 0
+  z_index: 2
+- type: text
+  x1: -545
+  y1: 2122
+  text_content: |-
+    interface Vlan20, 30, 40 and 50
+     ip helper-address 10.10.10.254   (R1)
+     ip helper-address 10.10.10.10    (ISE)
+
+    - Problem: keeping a MAC address list up to
+      date for every printer.
+    - Effect: ISE gets a copy of DHCP requests
+      and counts points. R1 gives the leases.
+    - Hostname PRN-LAB: 30 points
+      Class LabPrinter: 30 points
+      Threshold: 60, so both are needed.
+  text_font: monospace
+  text_size: 12
+  text_unit: pt
+  text_bold: false
+  text_italic: false
+  color: '#2B2B2B'
+  border_color: '#00000000'
+  border_style: solid
+  thickness: 1
+  rotation: 0
+  z_index: 2
+- type: text
+  x1: -45
+  y1: 2122
+  text_content: |-
+    BEFORE: the device is still unknown
+
+    ISE applies AUTHZ_DISCOVERY:
+    - VLAN 50, the VLAN of the port
+    - DACL_DISCOVERY: DHCP only
+
+    The device reaches nothing, but its DHCP
+    request is enough for ISE to recognize it.
+  text_font: monospace
+  text_size: 12
+  text_unit: pt
+  text_bold: false
+  text_italic: false
+  color: '#C62828'
+  border_color: '#00000000'
+  border_style: solid
+  thickness: 1
+  rotation: 0
+  z_index: 2
+- type: text
+  x1: 535
+  y1: 2122
+  text_content: |-
+    AFTER: profile Lab_Printer
+
+    1. ISE finds the profile and sends a CoA
+    2. SW1 runs the authorization again
+    3. The PRINTERS rule applies
+
+    VLAN 40, DACL_PRINTERS
+    PRN1 must then request a new address.
+  text_font: monospace
+  text_size: 12
+  text_unit: pt
+  text_bold: false
+  text_italic: false
+  color: '#2E7D32'
+  border_color: '#00000000'
+  border_style: solid
+  thickness: 1
+  rotation: 0
+  z_index: 2

@@ -1,0 +1,4 @@
+permit udp any eq bootpc any eq bootps
+permit udp any any eq domain
+permit tcp any host 10.10.100.1 eq www
+deny ip any any

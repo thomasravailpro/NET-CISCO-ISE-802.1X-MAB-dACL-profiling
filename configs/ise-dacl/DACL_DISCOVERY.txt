@@ -1,0 +1,2 @@
+permit udp any eq bootpc any eq bootps
+deny ip any any

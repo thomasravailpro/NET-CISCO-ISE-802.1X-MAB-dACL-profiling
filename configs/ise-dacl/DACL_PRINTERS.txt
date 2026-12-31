@@ -1,0 +1,4 @@
+permit udp any eq bootpc any eq bootps
+permit udp any any eq domain
+permit ip any 10.10.20.0 0.0.0.255
+deny ip any any
